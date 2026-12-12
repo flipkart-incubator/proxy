@@ -22,10 +22,10 @@ load("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
 # 1. Determine SHA256 `wget https://github.com/envoyproxy/envoy/archive/$COMMIT.tar.gz && sha256sum $COMMIT.tar.gz`
 # 2. Update .bazelversion, envoy.bazelrc and .bazelrc if needed.
 #
-# Commit date: 2024-04-29
-ENVOY_SHA = "f9c14577ae2f07ccf0586de71a3d3e83deae3eb8"
+# Commit date: 2026-10-12
+ENVOY_SHA = "68eef0a0e0600aa47d4d9c03ae4a7866f78222c3"
 
-ENVOY_SHA256 = "9f33670b195b3b98be62c095ee902907ef4fd98a8e89d9eab7420ef3cc9b76fc"
+ENVOY_SHA256 = "c241e8c1be164d49439456fef51a35a67d62f8fb09b3fc83b3327ccce3bece49"
 
 ENVOY_ORG = "envoyproxy"
 
@@ -38,6 +38,9 @@ http_archive(
     sha256 = ENVOY_SHA256,
     strip_prefix = ENVOY_REPO + "-" + ENVOY_SHA,
     url = "https://github.com/" + ENVOY_ORG + "/" + ENVOY_REPO + "/archive/" + ENVOY_SHA + ".tar.gz",
+    # Fork-local Envoy changes (rlqs reporting interval 1s). Applied on top of ENVOY_SHA.
+    patch_args = ["-p1"],
+    patches = ["//:patches/envoy-rlqs-reporting-interval.patch"],
 )
 
 load("@envoy//bazel:api_binding.bzl", "envoy_api_binding")
@@ -58,9 +61,16 @@ load("@envoy//bazel:repositories.bzl", "envoy_dependencies")
 
 envoy_dependencies()
 
+load("@envoy//bazel:bazel_deps.bzl", "envoy_bazel_dependencies")
+
+envoy_bazel_dependencies()
+
 load("@envoy//bazel:repositories_extra.bzl", "envoy_dependencies_extra")
 
-envoy_dependencies_extra(ignore_root_user_error = True)
+envoy_dependencies_extra(
+    glibc_version = "2.28",
+    ignore_root_user_error = True,
+)
 
 load("@envoy//bazel:python_dependencies.bzl", "envoy_python_dependencies")
 
@@ -73,3 +83,15 @@ install_deps()
 load("@envoy//bazel:dependency_imports.bzl", "envoy_dependency_imports")
 
 envoy_dependency_imports()
+
+load("@envoy//bazel:repo.bzl", "envoy_repo")
+
+envoy_repo()
+
+load("@envoy//bazel:toolchains.bzl", "envoy_toolchains")
+
+envoy_toolchains()
+
+load("@llvm_toolchain//:toolchains.bzl", "llvm_register_toolchains")
+
+llvm_register_toolchains()

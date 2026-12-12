@@ -6,6 +6,13 @@
 # curl -sSL https://raw.githubusercontent.com/envoyproxy/envoy/master/.bazelrc > envoy.bazelrc
 import %workspace%/envoy.bazelrc
 
+# Istio override: increase JVM heap to 4GB for ARM64 builds (envoy.bazelrc sets 3GB)
+# The 3GB limit causes memory pressure during large downloads which breaks gRPC remote cache connections
+# Also increase direct buffer memory for large file transfers
+# See: https://github.com/istio/proxy/pull/6726
+startup --host_jvm_args=-Xmx4g
+startup --host_jvm_args=-XX:MaxDirectMemorySize=4g
+
 # Overrides workspace_status_command
 build --workspace_status_command=bazel/bazel_get_workspace_status
 build:remote --remote_timeout=7200
@@ -14,18 +21,25 @@ build:remote --remote_timeout=7200
 # ========================================
 
 # Enable libc++ and C++20 by default.
-build:linux --config=libc++20
+build:linux --config=clang
+
+# put /usr/local/bin before /usr/bin to avoid picking up wrong python3.6 when building envoy.tls.key_providers.cryptomb
+build:linux --action_env=PATH=/usr/local/bin:/bin:/usr/bin
 
 # Need for CI image to pickup docker-credential-gcloud, PATH is fixed in rbe-toolchain-* configs.
 build:remote-ci --action_env=PATH=/usr/local/google-cloud-sdk/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/llvm/bin
+# These flags reduce bazel memory consumption at the cost of slower incremental builds
+# CI builds are not incremental, since we build with a clean state, so the performance impact is not
+# relevant for CI
+build:remote-ci --discard_analysis_cache --nokeep_state_after_build --notrack_incremental_state
+
+# Apply memory optimization flags to all remote cache builds
+build:remote --discard_analysis_cache --nokeep_state_after_build --notrack_incremental_state
 
 # Enable path normalization by default.
 # See: https://github.com/envoyproxy/envoy/pull/6519
 build --define path_normalization_by_default=true
 
-# Heap profiler is supported only with gperf tcmalloc, not google tcmalloc.
-# See: https://github.com/istio/istio/issues/28233
-build:linux --define tcmalloc=gperftools
 build:macos --define tcmalloc=disabled
 
 # Build with embedded V8-based WebAssembly runtime.
@@ -50,20 +64,14 @@ build:debug -c dbg
 build --cxxopt -Wformat
 build --cxxopt -Wformat-security
 
-# Link pthread for flatbuffers
-build --host_linkopt=-pthread
-
-build:clang --host_action_env=CC=
-build:clang --host_action_env=CXX=
-
 # CI sanitizer configuration
 #
-build:clang-asan-ci --config=clang-asan
+build:clang-asan-ci --config=asan
 build:clang-asan-ci --linkopt='-L/usr/lib/llvm/lib/x86_64-unknown-linux-gnu'
 build:clang-asan-ci --linkopt='-Wl,-rpath,/usr/lib/llvm/lib/x86_64-unknown-linux-gnu'
 build:clang-asan-ci --linkopt='-L/usr/lib/llvm/lib/clang/14.0.0/lib/x86_64-unknown-linux-gnu'
 
-build:clang-tsan-ci --config=clang-tsan
+build:clang-tsan-ci --config=tsan
 build:clang-tsan-ci --linkopt=-L/opt/libcxx_tsan/lib
 build:clang-tsan-ci --linkopt=-Wl,-rpath,/opt/libcxx_tsan/lib
 
