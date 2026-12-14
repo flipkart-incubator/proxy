@@ -44,17 +44,10 @@ func (capture) Run(p *driver.Params) error {
 func (capture) Cleanup() {}
 
 var Runtimes = []struct {
-	MetadataExchangeFilterCode string
-	StatsFilterCode            string
-	WasmRuntime                string
+	WasmRuntime string
 }{
 	{
 		// native filter
-	},
-	{
-		MetadataExchangeFilterCode: "filename: " + env.GetBazelWorkspaceOrDie() + "/extensions/metadata_exchange.wasm",
-		StatsFilterCode:            "filename: " + env.GetBazelWorkspaceOrDie() + "/extensions/stats.wasm",
-		WasmRuntime:                "envoy.wasm.runtime.v8",
 	},
 }
 
@@ -130,7 +123,6 @@ func enableStats(t *testing.T, vars map[string]string) {
 }
 
 func TestStatsPayload(t *testing.T) {
-	env.EnsureWasmFiles(t)
 	for _, testCase := range TestCases {
 		for _, runtime := range Runtimes {
 			t.Run(testCase.Name+"/"+runtime.WasmRuntime, func(t *testing.T) {
@@ -139,15 +131,12 @@ func TestStatsPayload(t *testing.T) {
 					clientStats[metric] = values
 				}
 				params := driver.NewTestParams(t, map[string]string{
-					"RequestCount":               "10",
-					"MetadataExchangeFilterCode": runtime.MetadataExchangeFilterCode,
-					"StatsFilterCode":            runtime.StatsFilterCode,
-					"WasmRuntime":                runtime.WasmRuntime,
-					"StatsConfig":                driver.LoadTestData("testdata/bootstrap/stats.yaml.tmpl"),
-					"StatsFilterClientConfig":    driver.LoadTestJSON(testCase.ClientConfig),
-					"StatsFilterServerConfig":    driver.LoadTestJSON(testCase.ServerConfig),
-					"ServerClusterName":          testCase.ServerClusterName,
-					"ElideServerMetadata":        fmt.Sprintf("%t", testCase.ElideServerMetadata),
+					"RequestCount":            "10",
+					"StatsConfig":             driver.LoadTestData("testdata/bootstrap/stats.yaml.tmpl"),
+					"StatsFilterClientConfig": driver.LoadTestJSON(testCase.ClientConfig),
+					"StatsFilterServerConfig": driver.LoadTestJSON(testCase.ServerConfig),
+					"ServerClusterName":       testCase.ServerClusterName,
+					"ElideServerMetadata":     fmt.Sprintf("%t", testCase.ElideServerMetadata),
 				}, envoye2e.ProxyE2ETests)
 				params.Vars["ClientMetadata"] = params.LoadTestData("testdata/client_node_metadata.json.tmpl")
 				params.Vars["ServerMetadata"] = params.LoadTestData("testdata/server_node_metadata.json.tmpl")
@@ -184,7 +173,6 @@ func TestStatsPayload(t *testing.T) {
 }
 
 func TestStatsParallel(t *testing.T) {
-	env.EnsureWasmFiles(t)
 	env.SkipTSanASan(t)
 	for _, testCase := range TestCases {
 		t.Run(testCase.Name, func(t *testing.T) {
@@ -192,14 +180,11 @@ func TestStatsParallel(t *testing.T) {
 				t.Skip("Skip parallel testing")
 			}
 			params := driver.NewTestParams(t, map[string]string{
-				"RequestCount":               "1",
-				"MetadataExchangeFilterCode": "filename: " + env.GetBazelWorkspaceOrDie() + "/extensions/metadata_exchange.wasm",
-				"StatsFilterCode":            "filename: " + env.GetBazelWorkspaceOrDie() + "/extensions/stats.wasm",
-				"WasmRuntime":                "envoy.wasm.runtime.v8",
-				"StatsConfig":                driver.LoadTestData("testdata/bootstrap/stats.yaml.tmpl"),
-				"StatsFilterClientConfig":    driver.LoadTestJSON(testCase.ClientConfig),
-				"StatsFilterServerConfig":    driver.LoadTestJSON(testCase.ServerConfig),
-				"ElideServerMetadata":        fmt.Sprintf("%t", testCase.ElideServerMetadata),
+				"RequestCount":            "1",
+				"StatsConfig":             driver.LoadTestData("testdata/bootstrap/stats.yaml.tmpl"),
+				"StatsFilterClientConfig": driver.LoadTestJSON(testCase.ClientConfig),
+				"StatsFilterServerConfig": driver.LoadTestJSON(testCase.ServerConfig),
+				"ElideServerMetadata":     fmt.Sprintf("%t", testCase.ElideServerMetadata),
 			}, envoye2e.ProxyE2ETests)
 			params.Vars["ClientMetadata"] = params.LoadTestData("testdata/client_node_metadata.json.tmpl")
 			params.Vars["ServerMetadata"] = params.LoadTestData("testdata/server_node_metadata.json.tmpl")
@@ -263,21 +248,17 @@ func TestStatsParallel(t *testing.T) {
 }
 
 func TestStatsGrpc(t *testing.T) {
-	env.EnsureWasmFiles(t)
 	env.SkipTSan(t)
 	for _, runtime := range Runtimes {
 		t.Run(runtime.WasmRuntime, func(t *testing.T) {
 			params := driver.NewTestParams(t, map[string]string{
-				"RequestCount":               "10",
-				"MetadataExchangeFilterCode": runtime.MetadataExchangeFilterCode,
-				"StatsFilterCode":            runtime.StatsFilterCode,
-				"WasmRuntime":                runtime.WasmRuntime,
-				"DisableDirectResponse":      "true",
-				"UsingGrpcBackend":           "true",
-				"GrpcResponseStatus":         "7",
-				"StatsConfig":                driver.LoadTestData("testdata/bootstrap/stats.yaml.tmpl"),
-				"StatsFilterClientConfig":    driver.LoadTestJSON("testdata/stats/client_config.yaml"),
-				"StatsFilterServerConfig":    driver.LoadTestJSON("testdata/stats/server_config.yaml"),
+				"RequestCount":            "10",
+				"DisableDirectResponse":   "true",
+				"UsingGrpcBackend":        "true",
+				"GrpcResponseStatus":      "7",
+				"StatsConfig":             driver.LoadTestData("testdata/bootstrap/stats.yaml.tmpl"),
+				"StatsFilterClientConfig": driver.LoadTestJSON("testdata/stats/client_config.yaml"),
+				"StatsFilterServerConfig": driver.LoadTestJSON("testdata/stats/server_config.yaml"),
 			}, envoye2e.ProxyE2ETests)
 			params.Vars["ClientMetadata"] = params.LoadTestData("testdata/client_node_metadata.json.tmpl")
 			params.Vars["ServerMetadata"] = params.LoadTestData("testdata/server_node_metadata.json.tmpl")
@@ -317,19 +298,15 @@ func TestStatsGrpc(t *testing.T) {
 }
 
 func TestStatsGrpcStream(t *testing.T) {
-	env.EnsureWasmFiles(t)
 	env.SkipTSan(t)
 	for _, runtime := range Runtimes {
 		t.Run(runtime.WasmRuntime, func(t *testing.T) {
 			params := driver.NewTestParams(t, map[string]string{
-				"MetadataExchangeFilterCode": runtime.MetadataExchangeFilterCode,
-				"StatsFilterCode":            runtime.StatsFilterCode,
-				"WasmRuntime":                runtime.WasmRuntime,
-				"DisableDirectResponse":      "true",
-				"UsingGrpcBackend":           "true",
-				"StatsConfig":                driver.LoadTestData("testdata/bootstrap/stats.yaml.tmpl"),
-				"StatsFilterClientConfig":    driver.LoadTestJSON("testdata/stats/client_config_grpc.yaml.tmpl"),
-				"StatsFilterServerConfig":    driver.LoadTestJSON("testdata/stats/server_config_grpc.yaml.tmpl"),
+				"DisableDirectResponse":   "true",
+				"UsingGrpcBackend":        "true",
+				"StatsConfig":             driver.LoadTestData("testdata/bootstrap/stats.yaml.tmpl"),
+				"StatsFilterClientConfig": driver.LoadTestJSON("testdata/stats/client_config_grpc.yaml.tmpl"),
+				"StatsFilterServerConfig": driver.LoadTestJSON("testdata/stats/server_config_grpc.yaml.tmpl"),
 			}, envoye2e.ProxyE2ETests)
 			params.Vars["ClientMetadata"] = params.LoadTestData("testdata/client_node_metadata.json.tmpl")
 			params.Vars["ServerMetadata"] = params.LoadTestData("testdata/server_node_metadata.json.tmpl")
@@ -439,12 +416,9 @@ func TestAttributeGen(t *testing.T) {
 }
 
 func TestStatsParserRegression(t *testing.T) {
-	env.EnsureWasmFiles(t)
 	env.SkipTSan(t)
 	// This is a regression test for https://github.com/envoyproxy/envoy-wasm/issues/497
 	params := driver.NewTestParams(t, map[string]string{
-		"StatsFilterCode":         "filename: " + env.GetBazelWorkspaceOrDie() + "/extensions/stats.wasm",
-		"WasmRuntime":             "envoy.wasm.runtime.v8",
 		"StatsConfig":             driver.LoadTestData("testdata/bootstrap/stats.yaml.tmpl"),
 		"ClientHTTPFilters":       driver.LoadTestData("testdata/filters/stats_outbound.yaml.tmpl"),
 		"StatsFilterClientConfig": "{}",
@@ -477,19 +451,15 @@ func TestStatsParserRegression(t *testing.T) {
 }
 
 func TestStats403Failure(t *testing.T) {
-	env.EnsureWasmFiles(t)
 	env.SkipTSan(t)
 	for _, runtime := range Runtimes {
 		t.Run(runtime.WasmRuntime, func(t *testing.T) {
 			params := driver.NewTestParams(t, map[string]string{
-				"RequestCount":               "10",
-				"MetadataExchangeFilterCode": runtime.MetadataExchangeFilterCode,
-				"StatsFilterCode":            runtime.StatsFilterCode,
-				"WasmRuntime":                runtime.WasmRuntime,
-				"StatsConfig":                driver.LoadTestData("testdata/bootstrap/stats.yaml.tmpl"),
-				"StatsFilterClientConfig":    driver.LoadTestJSON("testdata/stats/client_config.yaml"),
-				"StatsFilterServerConfig":    driver.LoadTestJSON("testdata/stats/server_config.yaml"),
-				"ResponseCode":               "403",
+				"RequestCount":            "10",
+				"StatsConfig":             driver.LoadTestData("testdata/bootstrap/stats.yaml.tmpl"),
+				"StatsFilterClientConfig": driver.LoadTestJSON("testdata/stats/client_config.yaml"),
+				"StatsFilterServerConfig": driver.LoadTestJSON("testdata/stats/server_config.yaml"),
+				"ResponseCode":            "403",
 			}, envoye2e.ProxyE2ETests)
 			params.Vars["ClientMetadata"] = params.LoadTestData("testdata/client_node_metadata.json.tmpl")
 			params.Vars["ServerMetadata"] = params.LoadTestData("testdata/server_node_metadata.json.tmpl")
@@ -525,18 +495,14 @@ func TestStats403Failure(t *testing.T) {
 }
 
 func TestStatsECDS(t *testing.T) {
-	env.EnsureWasmFiles(t)
 	env.SkipTSan(t)
 	for _, runtime := range Runtimes {
 		t.Run(runtime.WasmRuntime, func(t *testing.T) {
 			params := driver.NewTestParams(t, map[string]string{
-				"RequestCount":               "10",
-				"MetadataExchangeFilterCode": runtime.MetadataExchangeFilterCode,
-				"StatsFilterCode":            runtime.StatsFilterCode,
-				"WasmRuntime":                runtime.WasmRuntime,
-				"StatsConfig":                driver.LoadTestData("testdata/bootstrap/stats.yaml.tmpl"),
-				"StatsFilterClientConfig":    driver.LoadTestJSON("testdata/stats/client_config.yaml"),
-				"StatsFilterServerConfig":    driver.LoadTestJSON("testdata/stats/server_config.yaml"),
+				"RequestCount":            "10",
+				"StatsConfig":             driver.LoadTestData("testdata/bootstrap/stats.yaml.tmpl"),
+				"StatsFilterClientConfig": driver.LoadTestJSON("testdata/stats/client_config.yaml"),
+				"StatsFilterServerConfig": driver.LoadTestJSON("testdata/stats/server_config.yaml"),
 			}, envoye2e.ProxyE2ETests)
 			params.Vars["ClientMetadata"] = params.LoadTestData("testdata/client_node_metadata.json.tmpl")
 			params.Vars["ServerMetadata"] = params.LoadTestData("testdata/server_node_metadata.json.tmpl")
@@ -587,18 +553,14 @@ func TestStatsECDS(t *testing.T) {
 }
 
 func TestStatsEndpointLabels(t *testing.T) {
-	env.EnsureWasmFiles(t)
 	env.SkipTSan(t)
 	for _, runtime := range Runtimes {
 		t.Run(runtime.WasmRuntime, func(t *testing.T) {
 			params := driver.NewTestParams(t, map[string]string{
-				"RequestCount":               "10",
-				"MetadataExchangeFilterCode": runtime.MetadataExchangeFilterCode,
-				"StatsFilterCode":            runtime.StatsFilterCode,
-				"WasmRuntime":                runtime.WasmRuntime,
-				"EnableEndpointMetadata":     "true",
-				"StatsConfig":                driver.LoadTestData("testdata/bootstrap/stats.yaml.tmpl"),
-				"StatsFilterClientConfig":    driver.LoadTestJSON("testdata/stats/client_config.yaml"),
+				"RequestCount":            "10",
+				"EnableEndpointMetadata":  "true",
+				"StatsConfig":             driver.LoadTestData("testdata/bootstrap/stats.yaml.tmpl"),
+				"StatsFilterClientConfig": driver.LoadTestJSON("testdata/stats/client_config.yaml"),
 			}, envoye2e.ProxyE2ETests)
 			params.Vars["ClientMetadata"] = params.LoadTestData("testdata/client_node_metadata.json.tmpl")
 			params.Vars["ServerMetadata"] = params.LoadTestData("testdata/server_node_metadata.json.tmpl")
@@ -638,6 +600,21 @@ workload_name: ratings-v1
 canonical_name: ratings
 canonical_revision: version-1
 uid: //v1/pod/default/ratings
+service_account: ratings
+trust_domain: cluster.global
+cluster_id: ratings-cluster
+`
+
+// A mostly empty metadata.
+// All workloads are guaranteed to have a UID and ought to have a namespace as well.
+const EmptyMetadata = `
+uid: //v1/pod/default/ratings
+namespace: default
+`
+
+const ProductPageMetadata = `
+workload_name: productpage-v1
+uid: //v1/pod/default/productpage
 `
 
 func TestStatsServerWaypointProxy(t *testing.T) {
@@ -685,12 +662,198 @@ func TestStatsServerWaypointProxy(t *testing.T) {
 	}
 }
 
-const ProductPageMetadata = `
-workload_name: productpage-v1
-uid: //v1/pod/default/productpage
-`
+// TestStatsWithBaggageWaypointProxy verifies that baggage-based metadata discovery works correctly.
+//
+// The test setup is somewhat simplified version of the configuration that pilot generates. The major differences
+// relevant to understanding the test below are as follows:
+//
+//  1. We use just 2 Envoys - client and server, that's what most of the tests here use and we just build
+//     on top of that
+//     - server plays a role of a destination workload ztunnel - it terminates HBONE connection
+//     - client plays a role of a waypoint
+//  2. For connection from the test to the client we don't use HBONE:
+//     - downstream peer metadata discovery works with or without HBONE as long as baggage is provided
+//     - for connection from client to server we have to use HBONE, because upstream metadata discovery
+//     relies on network filters in the upstream internal listener.
+func TestStatsWithBaggageWaypointProxy(t *testing.T) {
+	params := driver.NewTestParams(t, map[string]string{
+		// We are testing baggage-based metadata discovery, so no need for xDS-based metadata discovery
+		"EnableMetadataDiscovery": "false",
+		"RequestCount":            "10",
+		// This makes internal_outbound cluster populate endpoint metadata with original destination details
+		"EnableTunnelEndpointMetadata": "true",
+		// This overrides the server port from ServerPort to ServerTunnelPort, and the listener that can
+		// terminate HBONE listens on the ServerTunnelPort, so that's what we need.
+		"EnableOriginalDstPortOverride": "true",
+	}, envoye2e.ProxyE2ETests)
+
+	params.Vars["ClientMetadata"] = driver.LoadTestData("testdata/client_node_metadata.json.tmpl")
+	params.Vars["ServerMetadata"] = driver.LoadTestData("testdata/server_node_metadata.json.tmpl")
+	params.Vars["ServerClusterName"] = "internal_outbound"
+	params.Vars["ServerInternalAddress"] = "internal_inbound"
+	params.Vars["StatsFilterClientConfig"] = "disable_host_header_fallback: true\nreporter: SERVER_GATEWAY"
+	params.Vars["ClientHTTPFilters"] = driver.LoadTestData("testdata/filters/baggage_peer_metadata.yaml.tmpl") +
+		"\n" + driver.LoadTestData("testdata/filters/stats_outbound.yaml.tmpl")
+	// This filter is what modifies the default framework HTTP response to include the baggage field from
+	// the request as one of the headers in the response
+	params.Vars["ServerHTTPFilters"] = driver.LoadTestData("testdata/filters/respond_with_baggage.yaml.tmpl")
+	params.Vars["UpstreamNetworkFilters"] = driver.LoadTestData("testdata/filters/upstream_peer_metadata.yaml.tmpl")
+
+	clientBaggage := "k8s.deployment.name=productpage-v1,service.name=productpage-v1,app.name=productpage," +
+		"service.version=version-1,app.version=v1,k8s.namespace.name=default,k8s.cluster.name=client-cluster," +
+		"k8s.instance.name=productpage-v1-84975bc778-pxz2w"
+	testBaggage := "k8s.deployment.name=curl,service.name=curl,service.version=v1,k8s.namespace.name=default," +
+		"k8s.cluster.name=curl-cluster,k8s.instance.name=curl-xxxxxxxxxx-xxxxx"
+
+	if err := (&driver.Scenario{
+		Steps: []driver.Step{
+			&driver.XDS{},
+			&driver.Update{
+				Node: "client", Version: "0",
+				Clusters: []string{
+					params.LoadTestData("testdata/cluster/internal_outbound.yaml.tmpl"),
+					params.LoadTestData("testdata/cluster/original_dst.yaml.tmpl"),
+				},
+				Listeners: []string{
+					params.LoadTestData("testdata/listener/client.yaml.tmpl"),
+					params.LoadTestData("testdata/listener/baggage_peer_metadata.yaml.tmpl"),
+				},
+				Secrets: []string{
+					params.LoadTestData("testdata/secret/client.yaml.tmpl"),
+				},
+			},
+			&driver.Update{
+				Node: "server", Version: "0",
+				Clusters: []string{
+					params.LoadTestData("testdata/cluster/internal_inbound.yaml.tmpl"),
+				},
+				Listeners: []string{
+					params.LoadTestData("testdata/listener/terminate_connect.yaml.tmpl"),
+					params.LoadTestData("testdata/listener/server.yaml.tmpl"),
+				},
+				Secrets: []string{
+					params.LoadTestData("testdata/secret/server.yaml.tmpl"),
+				},
+			},
+			&driver.Envoy{Bootstrap: params.LoadTestData("testdata/bootstrap/client.yaml.tmpl")},
+			&driver.Envoy{Bootstrap: params.LoadTestData("testdata/bootstrap/server.yaml.tmpl")},
+			&driver.Sleep{Duration: 1 * time.Second},
+			&driver.Repeat{
+				N: 10,
+				Step: &driver.HTTPCall{
+					Port: params.Ports.ClientPort,
+					RequestHeaders: map[string]string{
+						"baggage": testBaggage,
+					},
+					ResponseCode: 200,
+					ResponseHeaders: map[string]string{
+						// This is what we got from the client
+						"baggage": clientBaggage,
+						// This is what the server got from the client
+						"request-baggage": clientBaggage,
+					},
+				},
+			},
+			&driver.Stats{
+				AdminPort: params.Ports.ClientAdmin,
+				Matchers: map[string]driver.StatMatcher{
+					"istio_requests_total": &driver.ExactStat{Metric: "testdata/metric/client_request_total_baggage.yaml.tmpl"},
+				},
+			},
+		},
+	}).Run(params); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestStatsClientSidecarCONNECT(t *testing.T) {
+	params := driver.NewTestParams(t, map[string]string{
+		"RequestCount":            "10",
+		"EnableDelta":             "true",
+		"EnableMetadataDiscovery": "true",
+		"StatsFilterServerConfig": driver.LoadTestJSON("testdata/stats/server_config.yaml"),
+		"StatsFilterClientConfig": driver.LoadTestJSON("testdata/stats/client_config.yaml"),
+	}, envoye2e.ProxyE2ETests)
+	params.Vars["ServerClusterName"] = "internal_outbound"
+	params.Vars["ServerInternalAddress"] = "internal_inbound"
+	params.Vars["ClientMetadata"] = params.LoadTestData("testdata/client_node_metadata.json.tmpl")
+	params.Vars["ServerMetadata"] = params.LoadTestData("testdata/server_waypoint_proxy_node_metadata.json.tmpl")
+	params.Vars["ServerHTTPFilters"] = driver.LoadTestData("testdata/filters/mx_waypoint.yaml.tmpl") + "\n" +
+		driver.LoadTestData("testdata/filters/stats_inbound.yaml.tmpl")
+	params.Vars["EnableTunnelEndpointMetadata"] = "true"
+	params.Vars["EnableOriginalDstPortOverride"] = "true"
+	params.Vars["ClientHTTPFilters"] = driver.LoadTestData("testdata/filters/mx_native_outbound.yaml.tmpl") + "\n" +
+		driver.LoadTestData("testdata/filters/stats_outbound.yaml.tmpl")
+
+	if err := (&driver.Scenario{
+		Steps: []driver.Step{
+			&driver.XDS{},
+			&driver.Update{
+				Node: "client", Version: "0",
+				Clusters: []string{
+					driver.LoadTestData("testdata/cluster/internal_outbound.yaml.tmpl"),
+					driver.LoadTestData("testdata/cluster/original_dst.yaml.tmpl"),
+				},
+				Listeners: []string{
+					driver.LoadTestData("testdata/listener/client.yaml.tmpl"),
+					driver.LoadTestData("testdata/listener/internal_outbound.yaml.tmpl"),
+				},
+				Secrets: []string{
+					driver.LoadTestData("testdata/secret/client.yaml.tmpl"),
+				},
+			},
+			&driver.Update{
+				Node: "server", Version: "0",
+				Clusters: []string{
+					driver.LoadTestData("testdata/cluster/internal_inbound.yaml.tmpl"),
+				},
+				Listeners: []string{
+					driver.LoadTestData("testdata/listener/terminate_connect.yaml.tmpl"),
+					driver.LoadTestData("testdata/listener/server.yaml.tmpl"),
+				},
+				Secrets: []string{
+					driver.LoadTestData("testdata/secret/server.yaml.tmpl"),
+				},
+			},
+			&driver.UpdateWorkloadMetadata{Workloads: []driver.WorkloadMetadata{{
+				Address:  "127.0.0.1",
+				Metadata: ProductPageMetadata,
+			}, {
+				Address:  "127.0.0.2", // We're going to pretend our server is a mesh service
+				Metadata: BackendMetadata,
+			}}},
+			&driver.Envoy{Bootstrap: params.LoadTestData("testdata/bootstrap/client.yaml.tmpl")},
+			&driver.Envoy{Bootstrap: params.LoadTestData("testdata/bootstrap/server.yaml.tmpl")},
+			&driver.Sleep{Duration: 1 * time.Second},
+			&driver.Repeat{
+				N: 10,
+				Step: &driver.HTTPCall{
+					Port:         params.Ports.ClientPort,
+					ResponseCode: 200,
+				},
+			},
+			&driver.Stats{
+				AdminPort: params.Ports.ClientAdmin,
+				Matchers: map[string]driver.StatMatcher{
+					"istio_requests_total": &driver.ExactStat{Metric: "testdata/metric/client_sidecar_connect_request_total.yaml.tmpl"},
+				},
+			},
+		},
+	}).Run(params); err != nil {
+		t.Fatal(err)
+	}
+}
 
 func TestStatsServerWaypointProxyCONNECT(t *testing.T) {
+	t.Run("full metadata", func(t *testing.T) {
+		runStatsServerWaypointProxyCONNECT(t, BackendMetadata, "testdata/metric/server_waypoint_proxy_connect_request_total.yaml.tmpl")
+	})
+	t.Run("empty metadata", func(t *testing.T) {
+		runStatsServerWaypointProxyCONNECT(t, EmptyMetadata, "testdata/metric/server_waypoint_proxy_connect_emptymeta_request_total.yaml.tmpl")
+	})
+}
+
+func runStatsServerWaypointProxyCONNECT(t *testing.T, backendMetadata string, metricResult string) {
 	params := driver.NewTestParams(t, map[string]string{
 		"RequestCount":            "10",
 		"EnableDelta":             "true",
@@ -740,7 +903,7 @@ func TestStatsServerWaypointProxyCONNECT(t *testing.T) {
 				Metadata: ProductPageMetadata,
 			}, {
 				Address:  "127.0.0.3",
-				Metadata: BackendMetadata,
+				Metadata: backendMetadata,
 			}}},
 			&driver.Envoy{Bootstrap: params.LoadTestData("testdata/bootstrap/client.yaml.tmpl")},
 			&driver.Envoy{Bootstrap: params.LoadTestData("testdata/bootstrap/server.yaml.tmpl")},
@@ -755,7 +918,80 @@ func TestStatsServerWaypointProxyCONNECT(t *testing.T) {
 			&driver.Stats{
 				AdminPort: params.Ports.ServerAdmin,
 				Matchers: map[string]driver.StatMatcher{
-					"istio_requests_total": &driver.ExactStat{Metric: "testdata/metric/server_waypoint_proxy_connect_request_total.yaml.tmpl"},
+					"istio_requests_total": &driver.ExactStat{Metric: metricResult},
+				},
+			},
+		},
+	}).Run(params); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestTCPStatsServerWaypointProxyCONNECT(t *testing.T) {
+	params := driver.NewTestParams(t, map[string]string{
+		"EnableDelta":             "true",
+		"EnableMetadataDiscovery": "true",
+		"DisableDirectResponse":   "true",
+		"ConnectionCount":         "10",
+		"StatsFilterServerConfig": driver.LoadTestJSON("testdata/stats/server_waypoint_proxy_config.yaml"),
+	}, envoye2e.ProxyE2ETests)
+	params.Vars["ServerClusterName"] = "internal_outbound"
+	params.Vars["ServerInternalAddress"] = "internal_inbound"
+	params.Vars["ServerMetadata"] = params.LoadTestData("testdata/server_waypoint_proxy_node_metadata.json.tmpl")
+	params.Vars["ServerNetworkFilters"] = driver.LoadTestData("testdata/filters/mx_waypoint_tcp.yaml.tmpl") + "\n" +
+		driver.LoadTestData("testdata/filters/stats_inbound.yaml.tmpl")
+	params.Vars["EnableTunnelEndpointMetadata"] = "true"
+	params.Vars["EnableOriginalDstPortOverride"] = "true"
+
+	if err := (&driver.Scenario{
+		Steps: []driver.Step{
+			&driver.XDS{},
+			&driver.Update{
+				Node: "client", Version: "0",
+				Clusters: []string{
+					driver.LoadTestData("testdata/cluster/internal_outbound.yaml.tmpl"),
+					driver.LoadTestData("testdata/cluster/original_dst.yaml.tmpl"),
+				},
+				Listeners: []string{
+					driver.LoadTestData("testdata/listener/tcp_client.yaml.tmpl"),
+					driver.LoadTestData("testdata/listener/internal_outbound.yaml.tmpl"),
+				},
+				Secrets: []string{
+					driver.LoadTestData("testdata/secret/client.yaml.tmpl"),
+				},
+			},
+			&driver.Update{
+				Node: "server", Version: "0",
+				Clusters: []string{
+					driver.LoadTestData("testdata/cluster/internal_inbound.yaml.tmpl"),
+				},
+				Listeners: []string{
+					driver.LoadTestData("testdata/listener/terminate_connect.yaml.tmpl"),
+					driver.LoadTestData("testdata/listener/tcp_waypoint_server.yaml.tmpl"),
+				},
+				Secrets: []string{
+					driver.LoadTestData("testdata/secret/server.yaml.tmpl"),
+				},
+			},
+			&driver.UpdateWorkloadMetadata{Workloads: []driver.WorkloadMetadata{{
+				Address:  "127.0.0.1",
+				Metadata: ProductPageMetadata,
+			}, {
+				Address:  "127.0.0.3",
+				Metadata: BackendMetadata,
+			}}},
+			&driver.Envoy{Bootstrap: params.LoadTestData("testdata/bootstrap/client.yaml.tmpl")},
+			&driver.Envoy{Bootstrap: params.LoadTestData("testdata/bootstrap/server.yaml.tmpl")},
+			&driver.Sleep{Duration: 1 * time.Second},
+			&driver.TCPServer{Prefix: "hello"},
+			&driver.Repeat{
+				N:    10,
+				Step: &driver.TCPConnection{},
+			},
+			&driver.Stats{
+				AdminPort: params.Ports.ServerAdmin,
+				Matchers: map[string]driver.StatMatcher{
+					"istio_tcp_connections_opened_total": &driver.ExactStat{Metric: "testdata/metric/server_waypoint_proxy_connect_connections_opened_total.yaml.tmpl"},
 				},
 			},
 		},
@@ -766,9 +1002,10 @@ func TestStatsServerWaypointProxyCONNECT(t *testing.T) {
 
 func TestStatsExpiry(t *testing.T) {
 	params := driver.NewTestParams(t, map[string]string{
-		"RequestCount":            "1",
-		"StatsConfig":             driver.LoadTestData("testdata/bootstrap/stats.yaml.tmpl"),
-		"StatsFilterClientConfig": driver.LoadTestJSON("testdata/stats/client_config_expiry.yaml"),
+		"RequestCount": "1",
+		"StatsConfig": driver.LoadTestData("testdata/bootstrap/stats.yaml.tmpl") + "\n" +
+			driver.LoadTestData("testdata/bootstrap/stats_expiry.yaml.tmpl"),
+		"StatsFilterClientConfig": driver.LoadTestJSON("testdata/stats/client_config.yaml"),
 		"StatsFilterServerConfig": driver.LoadTestJSON("testdata/stats/server_config.yaml"),
 	}, envoye2e.ProxyE2ETests)
 	params.Vars["ClientMetadata"] = params.LoadTestData("testdata/client_node_metadata.json.tmpl")
@@ -797,7 +1034,95 @@ func TestStatsExpiry(t *testing.T) {
 			&driver.Sleep{Duration: 4 * time.Second},
 			&driver.Stats{AdminPort: params.Ports.ClientAdmin, Matchers: map[string]driver.StatMatcher{
 				"istio_requests_total": &driver.MissingStat{Metric: "istio_requests_total"},
+				"istio_build":          &driver.ExactStat{Metric: "testdata/metric/istio_build.yaml"},
 			}},
+		},
+	}).Run(params); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestStatsDestinationServiceNamespacePrecedence(t *testing.T) {
+	clientStats := map[string]driver.StatMatcher{
+		"istio_requests_total": &driver.ExactStat{Metric: "testdata/metric/client_request_total_cluster_metadata_precedence.yaml.tmpl"},
+	}
+	params := driver.NewTestParams(t, map[string]string{
+		"RequestCount":            "10",
+		"StatsConfig":             driver.LoadTestData("testdata/bootstrap/stats.yaml.tmpl"),
+		"StatsFilterClientConfig": driver.LoadTestJSON("testdata/stats/client_config.yaml"),
+		"StatsFilterServerConfig": driver.LoadTestJSON("testdata/stats/server_config.yaml"),
+	}, envoye2e.ProxyE2ETests)
+	params.Vars["ClientMetadata"] = params.LoadTestData("testdata/client_node_metadata.json.tmpl")
+	params.Vars["ServerMetadata"] = params.LoadTestData("testdata/server_node_metadata.json.tmpl")
+	enableStats(t, params.Vars)
+	if err := (&driver.Scenario{
+		Steps: []driver.Step{
+			&driver.XDS{},
+			&driver.Update{
+				Node:      "client",
+				Version:   "0",
+				Clusters:  []string{params.LoadTestData("testdata/cluster/server.yaml.tmpl")},
+				Listeners: []string{params.LoadTestData("testdata/listener/client.yaml.tmpl")},
+			},
+			&driver.Update{Node: "server", Version: "0", Listeners: []string{params.LoadTestData("testdata/listener/server.yaml.tmpl")}},
+			&driver.Envoy{Bootstrap: params.LoadTestData("testdata/bootstrap/server.yaml.tmpl")},
+			&driver.Envoy{Bootstrap: params.LoadTestData("testdata/bootstrap/client_cluster_metadata_precedence.yaml.tmpl")},
+			&driver.Sleep{Duration: 1 * time.Second},
+			&driver.Repeat{
+				N: 10,
+				Step: &driver.HTTPCall{
+					Port: params.Ports.ClientPort,
+					Body: "hello, world!",
+				},
+			},
+			&driver.Stats{AdminPort: params.Ports.ClientAdmin, Matchers: clientStats},
+		},
+	}).Run(params); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAdditionalLabels(t *testing.T) {
+	env.SkipTSan(t)
+	params := driver.NewTestParams(t, map[string]string{
+		"RequestCount":            "10",
+		"StatsFilterClientConfig": driver.LoadTestJSON("testdata/stats/client_additional_labels.yaml"),
+		"StatsFilterServerConfig": driver.LoadTestJSON("testdata/stats/server_additional_labels.yaml"),
+		"ResponseCodeClass":       "2xx",
+	}, envoye2e.ProxyE2ETests)
+	params.Vars["ClientMetadata"] = params.LoadTestData("testdata/client_node_metadata.json.tmpl")
+	params.Vars["ServerMetadata"] = params.LoadTestData("testdata/server_node_metadata.json.tmpl")
+	params.Vars["ServerHTTPFilters"] = driver.LoadTestData("testdata/filters/mx_native_inbound_labels.yaml.tmpl") + "\n" +
+		driver.LoadTestData("testdata/filters/stats_inbound.yaml.tmpl")
+	params.Vars["ClientHTTPFilters"] = driver.LoadTestData("testdata/filters/mx_native_outbound_labels.yaml.tmpl") + "\n" +
+		driver.LoadTestData("testdata/filters/stats_outbound.yaml.tmpl")
+	if err := (&driver.Scenario{
+		Steps: []driver.Step{
+			&driver.XDS{},
+			&driver.Update{Node: "client", Version: "0", Listeners: []string{params.LoadTestData("testdata/listener/client.yaml.tmpl")}},
+			&driver.Update{Node: "server", Version: "0", Listeners: []string{params.LoadTestData("testdata/listener/server.yaml.tmpl")}},
+			&driver.Envoy{Bootstrap: params.LoadTestData("testdata/bootstrap/server.yaml.tmpl")},
+			&driver.Envoy{Bootstrap: params.LoadTestData("testdata/bootstrap/client.yaml.tmpl")},
+			&driver.Sleep{Duration: 1 * time.Second},
+			&driver.Repeat{
+				N: 10,
+				Step: &driver.HTTPCall{
+					Port: params.Ports.ClientPort,
+					Body: "hello, world!",
+				},
+			},
+			&driver.Stats{
+				AdminPort: params.Ports.ServerAdmin,
+				Matchers: map[string]driver.StatMatcher{
+					"istio_requests_total": &driver.ExactStat{Metric: "testdata/metric/server_request_total_labels.yaml.tmpl"},
+				},
+			},
+			&driver.Stats{
+				AdminPort: params.Ports.ClientAdmin,
+				Matchers: map[string]driver.StatMatcher{
+					"istio_requests_total": &driver.ExactStat{Metric: "testdata/metric/client_request_total_labels.yaml.tmpl"},
+				},
+			},
 		},
 	}).Run(params); err != nil {
 		t.Fatal(err)

@@ -1,9 +1,12 @@
 // Code generated for package testdata by go-bindata DO NOT EDIT. (@generated)
 // sources:
 // bootstrap/client.yaml.tmpl
+// bootstrap/client_cluster_metadata_precedence.yaml.tmpl
 // bootstrap/otel_stats.yaml.tmpl
 // bootstrap/server.yaml.tmpl
 // bootstrap/stats.yaml.tmpl
+// bootstrap/stats_expiry.yaml.tmpl
+// listener/baggage_peer_metadata.yaml.tmpl
 // listener/client.yaml.tmpl
 // listener/client_passthrough.yaml.tmpl
 // listener/internal_outbound.yaml.tmpl
@@ -11,6 +14,7 @@
 // listener/tcp_client.yaml.tmpl
 // listener/tcp_passthrough.yaml.tmpl
 // listener/tcp_server.yaml.tmpl
+// listener/tcp_waypoint_server.yaml.tmpl
 // listener/terminate_connect.yaml.tmpl
 package testdata
 
@@ -159,6 +163,105 @@ func bootstrapClientYamlTmpl() (*asset, error) {
 	}
 
 	info := bindataFileInfo{name: "bootstrap/client.yaml.tmpl", size: 0, mode: os.FileMode(0), modTime: time.Unix(0, 0)}
+	a := &asset{bytes: bytes, info: info}
+	return a, nil
+}
+
+var _bootstrapClient_cluster_metadata_precedenceYamlTmpl = []byte(`node:
+  id: client
+  cluster: test-cluster
+  metadata: { {{ .Vars.ClientMetadata | fill }} }
+admin:
+  access_log_path: /dev/null
+  address:
+    socket_address:
+      address: 127.0.0.1
+      port_value: {{ .Ports.ClientAdmin }}
+{{ .Vars.StatsConfig }}
+dynamic_resources:
+  ads_config:
+    api_type: DELTA_GRPC
+    transport_api_version: V3
+    grpc_services:
+    - envoy_grpc:
+        cluster_name: xds_cluster
+  cds_config:
+    ads: {}
+    resource_api_version: V3
+  lds_config:
+    ads: {}
+    resource_api_version: V3
+static_resources:
+  clusters:
+  - connect_timeout: 5s
+    load_assignment:
+      cluster_name: xds_cluster
+      endpoints:
+      - lb_endpoints:
+        - endpoint:
+            address:
+              socket_address:
+                address: 127.0.0.1
+                port_value: {{ .Ports.XDSPort }}
+    http2_protocol_options: {}
+    name: xds_cluster
+  - name: server-outbound-cluster
+    connect_timeout: 5s
+    type: STATIC
+    http2_protocol_options: {}
+    {{- if ne .Vars.ElideServerMetadata "true" }}
+    metadata:
+      filter_metadata:
+        istio:
+          services:
+            - host: server.default.svc.cluster.local
+              name: server
+              namespace: server
+    {{- end }}
+    load_assignment:
+      cluster_name: server-outbound-cluster
+      endpoints:
+      - lb_endpoints:
+        - endpoint:
+            address:
+              socket_address:
+                address: 127.0.0.2
+                port_value: {{ .Ports.ServerPort }}
+          {{- if eq .Vars.EnableEndpointMetadata "true" }}
+          metadata:
+            filter_metadata:
+              istio:
+                workload: ratings-v1;default;ratings;version-1;server-cluster
+          {{- end }}
+{{ .Vars.ClientTLSContext | indent 4 }}
+{{ .Vars.ClientStaticCluster | indent 2 }}
+bootstrap_extensions:
+- name: envoy.bootstrap.internal_listener
+  typed_config:
+    "@type": type.googleapis.com/udpa.type.v1.TypedStruct
+    type_url: type.googleapis.com/envoy.extensions.bootstrap.internal_listener.v3.InternalListener
+{{- if eq .Vars.EnableMetadataDiscovery "true" }}
+- name: metadata_discovery
+  typed_config:
+    "@type": type.googleapis.com/udpa.type.v1.TypedStruct
+    type_url: type.googleapis.com/istio.workload.BootstrapExtension
+    value:
+      config_source:
+        ads: {}
+{{- end }}
+`)
+
+func bootstrapClient_cluster_metadata_precedenceYamlTmplBytes() ([]byte, error) {
+	return _bootstrapClient_cluster_metadata_precedenceYamlTmpl, nil
+}
+
+func bootstrapClient_cluster_metadata_precedenceYamlTmpl() (*asset, error) {
+	bytes, err := bootstrapClient_cluster_metadata_precedenceYamlTmplBytes()
+	if err != nil {
+		return nil, err
+	}
+
+	info := bindataFileInfo{name: "bootstrap/client_cluster_metadata_precedence.yaml.tmpl", size: 0, mode: os.FileMode(0), modTime: time.Unix(0, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -411,6 +514,71 @@ func bootstrapStatsYamlTmpl() (*asset, error) {
 	return a, nil
 }
 
+var _bootstrapStats_expiryYamlTmpl = []byte(`stats_flush_interval: 1s
+stats_eviction_interval: 1s
+`)
+
+func bootstrapStats_expiryYamlTmplBytes() ([]byte, error) {
+	return _bootstrapStats_expiryYamlTmpl, nil
+}
+
+func bootstrapStats_expiryYamlTmpl() (*asset, error) {
+	bytes, err := bootstrapStats_expiryYamlTmplBytes()
+	if err != nil {
+		return nil, err
+	}
+
+	info := bindataFileInfo{name: "bootstrap/stats_expiry.yaml.tmpl", size: 0, mode: os.FileMode(0), modTime: time.Unix(0, 0)}
+	a := &asset{bytes: bytes, info: info}
+	return a, nil
+}
+
+var _listenerBaggage_peer_metadataYamlTmpl = []byte(`name: internal_outbound
+use_original_dst: false
+internal_listener: {}
+listener_filters:
+- name: set_dst_address
+  typed_config:
+    "@type": type.googleapis.com/udpa.type.v1.TypedStruct
+    type_url: type.googleapis.com/envoy.extensions.filters.listener.original_dst.v3.OriginalDst
+filter_chains:
+- filters:
+  - name: envoy.filters.network.peer_metadata
+    typed_config:
+      "@type": type.googleapis.com/udpa.type.v1.TypedStruct
+      type_url: type.googleapis.com/envoy.extensions.network_filters.peer_metadata.Config
+      value:
+        baggage_key: "io.istio.baggage"
+  - name: connect_originate
+    typed_config:
+      "@type": type.googleapis.com/envoy.extensions.filters.network.tcp_proxy.v3.TcpProxy
+      stat_prefix: connect_originate
+      cluster: original_dst
+      tunneling_config:
+        hostname: "%DOWNSTREAM_LOCAL_ADDRESS%"
+        propagate_response_headers: true
+        headers_to_add:
+        - header:
+            key: "baggage"
+            value: "%FILTER_STATE(io.istio.baggage:PLAIN)%"
+          append_action: OVERWRITE_IF_EXISTS_OR_ADD
+`)
+
+func listenerBaggage_peer_metadataYamlTmplBytes() ([]byte, error) {
+	return _listenerBaggage_peer_metadataYamlTmpl, nil
+}
+
+func listenerBaggage_peer_metadataYamlTmpl() (*asset, error) {
+	bytes, err := listenerBaggage_peer_metadataYamlTmplBytes()
+	if err != nil {
+		return nil, err
+	}
+
+	info := bindataFileInfo{name: "listener/baggage_peer_metadata.yaml.tmpl", size: 0, mode: os.FileMode(0), modTime: time.Unix(0, 0)}
+	a := &asset{bytes: bytes, info: info}
+	return a, nil
+}
+
 var _listenerClientYamlTmpl = []byte(`{{- if ne .Vars.ClientListeners "" }}
 {{ .Vars.ClientListeners }}
 {{- else }}
@@ -646,7 +814,11 @@ filter_chains:
       type_url: envoy.extensions.filters.network.tcp_proxy.v3.TcpProxy
       value:
         stat_prefix: outbound_tcp
+        {{- if .Vars.ServerClusterName }}
+        cluster: {{ .Vars.ServerClusterName}}
+        {{- else }}
         cluster: outbound|9080|tcp|server.default.svc.cluster.local
+        {{- end }}
 `)
 
 func listenerTcp_clientYamlTmplBytes() ([]byte, error) {
@@ -747,6 +919,52 @@ func listenerTcp_serverYamlTmpl() (*asset, error) {
 	return a, nil
 }
 
+var _listenerTcp_waypoint_serverYamlTmpl = []byte(`{{- if ne .Vars.ServerListeners "" }}
+{{ .Vars.ServerListeners }}
+{{- else }}
+{{- if ne .Vars.ServerInternalAddress "" }}
+name: {{ .Vars.ServerInternalAddress }}
+{{- else }}
+name: server
+{{- end }}
+traffic_direction: INBOUND
+{{- if ne .Vars.ServerInternalAddress "" }}
+internal_listener: {}
+{{- else }}
+address:
+  socket_address:
+    address: 127.0.0.2
+    port_value: {{ .Ports.ServerPort }}
+{{- end }}
+filter_chains:
+- filters:
+{{ .Vars.ServerNetworkFilters | fill | indent 2 }}
+  - name: tcp_proxy
+    typed_config:
+      "@type": type.googleapis.com/udpa.type.v1.TypedStruct
+      type_url: envoy.extensions.filters.network.tcp_proxy.v3.TcpProxy
+      value:
+        stat_prefix: server_inbound_tcp
+        cluster: server-inbound-cluster
+{{ .Vars.ServerListenerTLSContext | indent 2 }}
+{{- end }}
+`)
+
+func listenerTcp_waypoint_serverYamlTmplBytes() ([]byte, error) {
+	return _listenerTcp_waypoint_serverYamlTmpl, nil
+}
+
+func listenerTcp_waypoint_serverYamlTmpl() (*asset, error) {
+	bytes, err := listenerTcp_waypoint_serverYamlTmplBytes()
+	if err != nil {
+		return nil, err
+	}
+
+	info := bindataFileInfo{name: "listener/tcp_waypoint_server.yaml.tmpl", size: 0, mode: os.FileMode(0), modTime: time.Unix(0, 0)}
+	a := &asset{bytes: bytes, info: info}
+	return a, nil
+}
+
 var _listenerTerminate_connectYamlTmpl = []byte(`name: terminate_connect
 address:
   socket_address:
@@ -809,6 +1027,12 @@ filter_chains:
                 text_format_source:
                   inline_string: "%DOWNSTREAM_LOCAL_URI_SAN%"
               shared_with_upstream: ONCE
+            - object_key: io.istio.baggage
+              factory_key: envoy.string
+              format_string:
+                text_format_source:
+                  inline_string: "%REQ(baggage)%"
+              shared_with_upstream: ONCE
       {{ end }}
       - name: peer_metadata
         typed_config:
@@ -817,6 +1041,8 @@ filter_chains:
           value:
             downstream_discovery:
             - workload_discovery: {}
+            downstream_propagation:
+            - baggage: {}
             shared_with_upstream: true
       - name: envoy.filters.http.router
         typed_config:
@@ -939,18 +1165,22 @@ func AssetNames() []string {
 
 // _bindata is a table, holding each asset generator, mapped to its name.
 var _bindata = map[string]func() (*asset, error){
-	"bootstrap/client.yaml.tmpl":            bootstrapClientYamlTmpl,
-	"bootstrap/otel_stats.yaml.tmpl":        bootstrapOtel_statsYamlTmpl,
-	"bootstrap/server.yaml.tmpl":            bootstrapServerYamlTmpl,
-	"bootstrap/stats.yaml.tmpl":             bootstrapStatsYamlTmpl,
-	"listener/client.yaml.tmpl":             listenerClientYamlTmpl,
-	"listener/client_passthrough.yaml.tmpl": listenerClient_passthroughYamlTmpl,
-	"listener/internal_outbound.yaml.tmpl":  listenerInternal_outboundYamlTmpl,
-	"listener/server.yaml.tmpl":             listenerServerYamlTmpl,
-	"listener/tcp_client.yaml.tmpl":         listenerTcp_clientYamlTmpl,
-	"listener/tcp_passthrough.yaml.tmpl":    listenerTcp_passthroughYamlTmpl,
-	"listener/tcp_server.yaml.tmpl":         listenerTcp_serverYamlTmpl,
-	"listener/terminate_connect.yaml.tmpl":  listenerTerminate_connectYamlTmpl,
+	"bootstrap/client.yaml.tmpl":                             bootstrapClientYamlTmpl,
+	"bootstrap/client_cluster_metadata_precedence.yaml.tmpl": bootstrapClient_cluster_metadata_precedenceYamlTmpl,
+	"bootstrap/otel_stats.yaml.tmpl":                         bootstrapOtel_statsYamlTmpl,
+	"bootstrap/server.yaml.tmpl":                             bootstrapServerYamlTmpl,
+	"bootstrap/stats.yaml.tmpl":                              bootstrapStatsYamlTmpl,
+	"bootstrap/stats_expiry.yaml.tmpl":                       bootstrapStats_expiryYamlTmpl,
+	"listener/baggage_peer_metadata.yaml.tmpl":               listenerBaggage_peer_metadataYamlTmpl,
+	"listener/client.yaml.tmpl":                              listenerClientYamlTmpl,
+	"listener/client_passthrough.yaml.tmpl":                  listenerClient_passthroughYamlTmpl,
+	"listener/internal_outbound.yaml.tmpl":                   listenerInternal_outboundYamlTmpl,
+	"listener/server.yaml.tmpl":                              listenerServerYamlTmpl,
+	"listener/tcp_client.yaml.tmpl":                          listenerTcp_clientYamlTmpl,
+	"listener/tcp_passthrough.yaml.tmpl":                     listenerTcp_passthroughYamlTmpl,
+	"listener/tcp_server.yaml.tmpl":                          listenerTcp_serverYamlTmpl,
+	"listener/tcp_waypoint_server.yaml.tmpl":                 listenerTcp_waypoint_serverYamlTmpl,
+	"listener/terminate_connect.yaml.tmpl":                   listenerTerminate_connectYamlTmpl,
 }
 
 // AssetDir returns the file names below a certain
@@ -995,20 +1225,24 @@ type bintree struct {
 
 var _bintree = &bintree{nil, map[string]*bintree{
 	"bootstrap": &bintree{nil, map[string]*bintree{
-		"client.yaml.tmpl":     &bintree{bootstrapClientYamlTmpl, map[string]*bintree{}},
-		"otel_stats.yaml.tmpl": &bintree{bootstrapOtel_statsYamlTmpl, map[string]*bintree{}},
-		"server.yaml.tmpl":     &bintree{bootstrapServerYamlTmpl, map[string]*bintree{}},
-		"stats.yaml.tmpl":      &bintree{bootstrapStatsYamlTmpl, map[string]*bintree{}},
+		"client.yaml.tmpl":                             &bintree{bootstrapClientYamlTmpl, map[string]*bintree{}},
+		"client_cluster_metadata_precedence.yaml.tmpl": &bintree{bootstrapClient_cluster_metadata_precedenceYamlTmpl, map[string]*bintree{}},
+		"otel_stats.yaml.tmpl":                         &bintree{bootstrapOtel_statsYamlTmpl, map[string]*bintree{}},
+		"server.yaml.tmpl":                             &bintree{bootstrapServerYamlTmpl, map[string]*bintree{}},
+		"stats.yaml.tmpl":                              &bintree{bootstrapStatsYamlTmpl, map[string]*bintree{}},
+		"stats_expiry.yaml.tmpl":                       &bintree{bootstrapStats_expiryYamlTmpl, map[string]*bintree{}},
 	}},
 	"listener": &bintree{nil, map[string]*bintree{
-		"client.yaml.tmpl":             &bintree{listenerClientYamlTmpl, map[string]*bintree{}},
-		"client_passthrough.yaml.tmpl": &bintree{listenerClient_passthroughYamlTmpl, map[string]*bintree{}},
-		"internal_outbound.yaml.tmpl":  &bintree{listenerInternal_outboundYamlTmpl, map[string]*bintree{}},
-		"server.yaml.tmpl":             &bintree{listenerServerYamlTmpl, map[string]*bintree{}},
-		"tcp_client.yaml.tmpl":         &bintree{listenerTcp_clientYamlTmpl, map[string]*bintree{}},
-		"tcp_passthrough.yaml.tmpl":    &bintree{listenerTcp_passthroughYamlTmpl, map[string]*bintree{}},
-		"tcp_server.yaml.tmpl":         &bintree{listenerTcp_serverYamlTmpl, map[string]*bintree{}},
-		"terminate_connect.yaml.tmpl":  &bintree{listenerTerminate_connectYamlTmpl, map[string]*bintree{}},
+		"baggage_peer_metadata.yaml.tmpl": &bintree{listenerBaggage_peer_metadataYamlTmpl, map[string]*bintree{}},
+		"client.yaml.tmpl":                &bintree{listenerClientYamlTmpl, map[string]*bintree{}},
+		"client_passthrough.yaml.tmpl":    &bintree{listenerClient_passthroughYamlTmpl, map[string]*bintree{}},
+		"internal_outbound.yaml.tmpl":     &bintree{listenerInternal_outboundYamlTmpl, map[string]*bintree{}},
+		"server.yaml.tmpl":                &bintree{listenerServerYamlTmpl, map[string]*bintree{}},
+		"tcp_client.yaml.tmpl":            &bintree{listenerTcp_clientYamlTmpl, map[string]*bintree{}},
+		"tcp_passthrough.yaml.tmpl":       &bintree{listenerTcp_passthroughYamlTmpl, map[string]*bintree{}},
+		"tcp_server.yaml.tmpl":            &bintree{listenerTcp_serverYamlTmpl, map[string]*bintree{}},
+		"tcp_waypoint_server.yaml.tmpl":   &bintree{listenerTcp_waypoint_serverYamlTmpl, map[string]*bintree{}},
+		"terminate_connect.yaml.tmpl":     &bintree{listenerTerminate_connectYamlTmpl, map[string]*bintree{}},
 	}},
 }}
 

@@ -1,0 +1,43 @@
+From 99b188be249f526a863cea46852feb82a208516f Mon Sep 17 00:00:00 2001
+From: "archit.pandey1" <archit.pandey1@flipkart.com>
+Date: Mon, 10 Aug 2026 19:31:00 +0530
+Subject: [PATCH] rlqs: hardcode usage reporting interval to 1s
+
+The filter ignores RateLimitQuotaBucketSettings.reporting_interval and
+uses a fixed timer; shorten it from 5s to 1s for faster quota updates.
+
+Co-authored-by: Cursor <cursoragent@cursor.com>
+---
+ .../filters/http/rate_limit_quota/filter_persistence.cc         | 2 +-
+ .../filters/http/rate_limit_quota/integration_test.cc           | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/source/extensions/filters/http/rate_limit_quota/filter_persistence.cc b/source/extensions/filters/http/rate_limit_quota/filter_persistence.cc
+index f5920d6367..4c34e7c605 100644
+--- a/source/extensions/filters/http/rate_limit_quota/filter_persistence.cc
++++ b/source/extensions/filters/http/rate_limit_quota/filter_persistence.cc
+@@ -42,7 +42,7 @@ initTlsStore(const Grpc::GrpcServiceConfigWithHashKey& config_with_hash_key,
+   // TODO(bsurber): Implement report timing & usage aggregation based on each
+   // bucket's reporting_interval field. Currently this is not supported and all
+   // usage is reported on a hardcoded interval.
+-  std::chrono::milliseconds reporting_interval(5000);
++  std::chrono::milliseconds reporting_interval(1000);
+ 
+   // Create the global client resource to be shared via TLS to all worker
+   // threads (accessed through a filter-specific LocalRateLimitClient).
+diff --git a/test/extensions/filters/http/rate_limit_quota/integration_test.cc b/test/extensions/filters/http/rate_limit_quota/integration_test.cc
+index 54a8eb2989..07548ac4bd 100644
+--- a/test/extensions/filters/http/rate_limit_quota/integration_test.cc
++++ b/test/extensions/filters/http/rate_limit_quota/integration_test.cc
+@@ -314,7 +314,7 @@ protected:
+   // TODO(bsurber): Implement report timing & usage aggregation based on each
+   // bucket's reporting_interval field. Currently this is not supported and all
+   // usage is reported on a hardcoded interval.
+-  int report_interval_sec_ = 5;
++  int report_interval_sec_ = 1;
+   RateLimitStrategy deny_all_strategy;
+   RateLimitStrategy allow_all_strategy;
+   // Prefer initialization around this default matcher if manipulations aren't needed.
+-- 
+2.53.0
+

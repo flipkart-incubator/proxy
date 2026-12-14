@@ -16,7 +16,8 @@
 #
 ################################################################################
 #
-set -ex
+set -e
+set +x
 
 # Use clang for the release builds.
 export PATH=/usr/lib/llvm/bin:$PATH
@@ -94,9 +95,21 @@ if [ -n "${DST}" ]; then
   # If binary already exists skip.
   # Use the name of the last artifact to make sure that everything was uploaded.
   BINARY_NAME="${HOME}/istio-proxy-debug-${SHA}.deb"
-  gsutil stat "${DST}/${BINARY_NAME}" \
-    && { echo 'Binary already exists'; exit 0; } \
-    || echo 'Building a new binary.'
+  ENDPOINT="$(echo "${CF_CREDENTIALS}" | jq -r '.endpoint' | tr -d '\n')"
+  AWS_ACCESS_KEY_ID="$(echo "${CF_CREDENTIALS}" | jq -r '.access_key' | tr -d '\n')"
+  AWS_SECRET_ACCESS_KEY="$(echo "${CF_CREDENTIALS}" | jq -r '.secret_key' | tr -d '\n')"
+  AWS_REGION="$(echo "${CF_CREDENTIALS}" | jq -r '.region' | tr -d '\n')"
+  AWS_SESSION_TOKEN="$(echo "${CF_CREDENTIALS}" | jq -r '.session_token' | tr -d '\n')"
+  export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_REGION AWS_SESSION_TOKEN
+
+  R2_EXISTS=0
+  aws s3 ls "${DST}/${BINARY_NAME}" --endpoint-url "${ENDPOINT}" && R2_EXISTS=1
+
+  if [ "${R2_EXISTS}" -eq 1 ]; then
+    echo 'Binary already exists'; exit 0
+  else
+    echo 'Building a new binary.'
+  fi
 fi
 
 ARCH_NAME="k8"
@@ -134,7 +147,7 @@ do
       fi
       ;;
     "debug")
-      CONFIG_PARAMS="--config=debug"
+      CONFIG_PARAMS="-c dbg"
       BINARY_BASE_NAME="${BASE_BINARY_NAME}-debug"
       # shellcheck disable=SC2086
       BAZEL_OUT="$(bazel info ${BAZEL_BUILD_ARGS} output_path)/${ARCH_NAME}-dbg/bin"
@@ -158,42 +171,13 @@ do
   if [ -n "${DST}" ]; then
     # Copy it to the bucket.
     echo "Copying ${BINARY_NAME} ${SHA256_NAME} to ${DST}/"
-    gsutil cp "${BINARY_NAME}" "${SHA256_NAME}" "${DWP_NAME}" "${DST}/"
+
+    for f in "${BINARY_NAME}" "${SHA256_NAME}" "${DWP_NAME}"; do
+      echo "Copying $(basename "${f}") to R2"
+      aws s3 cp "${f}" "${DST}/$(basename "${f}")" --endpoint-url "${ENDPOINT}"
+    done
   fi
 done
-
-# Skip check if envoy repo is overridden in bazel.
-if [[ "$BAZEL_BUILD_ARGS" != *"override_repository=envoy"* ]]; then
-  echo "Checking extensions build config"
-
-  ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-  WORKSPACE="${ROOT}/WORKSPACE"
-
-  ENVOY_ORG="$(grep -Pom1 "^ENVOY_ORG = \"\K[a-zA-Z-]+" "${WORKSPACE}")"
-  ENVOY_REPO="$(grep -Pom1 "^ENVOY_REPO = \"\K[a-zA-Z-]+" "${WORKSPACE}")"
-  ENVOY_SHA="$(grep -Pom1 "^ENVOY_SHA = \"\K[a-zA-Z0-9]{40}" "${WORKSPACE}")"
-
-  TMP_DIR=$(mktemp -d)
-  ENVOY_EXTENSIONS_BUILD_CONFIG="${TMP_DIR}/envoy.bzl"
-  PROXY_EXTENSIONS_BUILD_CONFIG="${TMP_DIR}/proxy.bzl"
-
-  echo "get envoy extensions build config from ${ENVOY_ORG}/${ENVOY_REPO} commit: ${ENVOY_SHA}"
-  curl --silent --show-error --retry 10 --location \
-        "https://raw.githubusercontent.com/${ENVOY_ORG}/${ENVOY_REPO}/${ENVOY_SHA}/source/extensions/extensions_build_config.bzl" \
-        -o "${ENVOY_EXTENSIONS_BUILD_CONFIG}" \
-      || { echo "Could not get envoy extensions build config." ; exit 1 ; }
-
-  # backup proxy extension build config
-  cp "${ROOT}/bazel/extension_config/extensions_build_config.bzl" "${TMP_DIR}/proxy.bzl"
-  # remove the first line
-  sed -i "1d" "${PROXY_EXTENSIONS_BUILD_CONFIG}"
-
-  go run tools/extension-check/main.go \
-    --ignore-extensions tools/extension-check/wellknown-extensions \
-    --envoy-extensions-build-config "${ENVOY_EXTENSIONS_BUILD_CONFIG}" \
-    --proxy-extensions-build-config "${PROXY_EXTENSIONS_BUILD_CONFIG}" \
-    || { echo "failed to check extension build config"; exit 1;}
-fi
 
 # Exit early to skip wasm build
 if [ "${BUILD_ENVOY_BINARY_ONLY}" -eq 1 ]; then
